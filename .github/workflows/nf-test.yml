@@ -18,8 +18,9 @@ jobs:
         uses: docker/setup-buildx-action@v3
       
       - name: Set up Nextflow
-        uses: nf-core/setup-nextflow@v1
+        uses: nf-core/setup-nextflow@v2
         with:
+          version: "25.04.0"
           # Pin Java: ubuntu-latest can ship newer JDKs (e.g. 25) that nf-test's
           # bundled Groovy cannot parse ("Unsupported class file major version 69").
           java-version: "17"
@@ -40,4 +41,3 @@ jobs:
         if: github.base_ref == 'main'
         run: |
           nf-test test tests/e2e/ --profile docker,test
-
