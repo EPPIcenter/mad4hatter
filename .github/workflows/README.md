@@ -1,39 +1,53 @@
-# GitHub Actions Setup
+# GitHub Actions — Docker & tests
 
-This repository uses GitHub Actions to automatically build and push Docker images to DockerHub when certain files change.
+This pipeline uses **one** Docker image. Runtime (`-profile docker`) pulls
+`eppicenter/mad4hatter:<manifest.version>` (see `nextflow.config`).
 
-## Workflows
+## Image source paths
 
-### 1. Docker Test (`docker-test.yml`)
-- Triggers on pull requests to `develop` and `main` branches when any of these files/directories change:
-  - `Dockerfile`
-  - `bin/` directory
-  - `panel_information/` directory
-- Builds the Docker image locally to test that it builds successfully
-- Does NOT push to DockerHub (no credentials needed)
+These files define the image contents:
 
-### 2. Docker Deploy (`docker-deploy.yml`)
-- Triggers on pushes to `develop` and `main` branches when any of these files/directories change:
-  - `Dockerfile`
-  - `bin/` directory
-  - `panel_information/` directory
-- Builds and pushes the Docker image to DockerHub with appropriate tags:
-  - `dev` tag for the develop branch
-  - `latest` tag for the main branch
-  - Branch-specific tags with commit SHA
+- `Dockerfile`
+- `bin/**`
+- `panel_information/**`
+- `conf/terra_panel.json`
 
-## Image Tags
+## Pull requests (no Hub push)
 
-The workflow will create images with the following naming convention:
-- `yourusername/mad4hatter:dev` - for develop branch
-- `yourusername/mad4hatter:latest` - for main branch
-- `yourusername/mad4hatter:develop-<commit-sha>` - for specific commits on develop
-- `yourusername/mad4hatter:main-<commit-sha>` - for specific commits on main
+| Workflow | When | Image |
+|---|---|---|
+| `nf-test.yml` | Every PR → `develop` / `main` | **Build** `mad4hatter:ci` only if image sources changed; otherwise **pull** `eppicenter/mad4hatter:<base-branch>` and retag. Then nf-test. |
+| `nf-test-main-updates.yml` | PR → `develop` (pipeline / e2e / image paths) | Same ensure logic, then e2e |
+| `docker-test.yml` | PR when image sources change | Always build + verify `dada2` |
 
-## Usage
+Shared logic: `.github/actions/ensure-ci-image`.
 
-Once the secrets are configured, the workflow will automatically run whenever:
-- You push changes to the develop or main branch that affect the Dockerfile, bin/, or panel_information/ directories (builds and pushes to DockerHub)
-- A pull request is opened or updated that affects these files (builds locally to test, no push)
+Ordinary PRs that do not touch image sources **do not rebuild** the Docker image.
 
-The workflow includes caching to speed up subsequent builds.
+## Publish to Docker Hub
+
+| Workflow | When | Behavior |
+|---|---|---|
+| `docker-deploy.yml` | Push to `develop` / `main` that changes image sources | Calls `docker-publish.yml` → push `:develop` / `:main`, SHA, `:latest` on `main` |
+| `docker-release.yml` | Git tag `v*.*.*` | **Always** calls `docker-publish.yml` → push that version (and `:latest`), then verify `dada2` |
+| `docker-publish.yml` | `workflow_call` / `workflow_dispatch` | Shared build+push implementation |
+
+### Releasing a new pipeline version
+
+1. Bump `manifest.version` in `nextflow.config` (e.g. `v1.1.0`).
+2. Merge to `main`.
+3. Push a matching git tag: `git tag v1.1.0 && git push origin v1.1.0`.
+4. `docker-release` publishes `…/mad4hatter:v1.1.0` even if the Dockerfile was unchanged.
+
+## Local testing
+
+```bash
+# Image sources unchanged — reuse Hub develop (or main):
+docker pull eppicenter/mad4hatter:develop
+docker tag eppicenter/mad4hatter:develop mad4hatter:ci
+
+# Image sources changed — build locally:
+docker build -t mad4hatter:ci .
+
+nf-test test --profile docker,test
+```

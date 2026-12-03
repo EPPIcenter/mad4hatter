@@ -9,14 +9,28 @@ on:
 jobs:
   test:
     runs-on: ubuntu-latest
-    
+
     steps:
       - name: Checkout code
         uses: actions/checkout@v4
-      
-      - name: Set up Docker Buildx
-        uses: docker/setup-buildx-action@v3
-      
+
+      - name: Detect image source changes
+        uses: dorny/paths-filter@v3
+        id: filter
+        with:
+          filters: |
+            image:
+              - 'Dockerfile'
+              - 'bin/**'
+              - 'panel_information/**'
+              - 'conf/terra_panel.json'
+
+      - name: Ensure CI container
+        uses: ./.github/actions/ensure-ci-image
+        with:
+          image_changed: ${{ steps.filter.outputs.image }}
+          base_ref: ${{ github.base_ref }}
+
       - name: Set up Nextflow
         uses: nf-core/setup-nextflow@v2
         with:
@@ -24,19 +38,19 @@ jobs:
           # Pin Java: ubuntu-latest can ship newer JDKs (e.g. 25) that nf-test's
           # bundled Groovy cannot parse ("Unsupported class file major version 69").
           java-version: "17"
-      
+
       - name: Set up nf-test
         uses: nf-core/setup-nf-test@v1
         with:
           version: "0.9.4"
           install-pdiff: true
-      
+
       - name: Run all nf-tests
         run: |
           nf-test test tests/modules/ --profile docker,test
           nf-test test tests/subworkflows/ --profile docker,test
           nf-test test tests/workflows/ --profile docker,test
-      
+
       - name: Run e2e tests (main branch only)
         if: github.base_ref == 'main'
         run: |
