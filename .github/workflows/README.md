@@ -16,7 +16,7 @@ These files define the image contents:
 
 | Workflow | When | Image |
 |---|---|---|
-| `nf-test.yml` | Every PR → `develop` / `main` | **Build** `mad4hatter:ci` only if image sources changed; otherwise **pull** `eppicenter/mad4hatter:<base-branch>` and retag. Then nf-test. |
+| `nf-test.yml` | Every PR → `develop` / `main` | **`docker build -t mad4hatter:ci .`** only if image sources changed (local daemon, not buildx `--load`); otherwise **pull** `eppicenter/mad4hatter:<base-branch>` and retag. Then nf-test. |
 | `nf-test-main-updates.yml` | PR → `develop` (pipeline / e2e / image paths) | Same ensure logic, then e2e |
 | `docker-test.yml` | PR when image sources change | Always build + verify `dada2` |
 

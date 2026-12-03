@@ -1,7 +1,7 @@
 name: Ensure CI container
 description: >
-  Provide mad4hatter:ci for nf-test. Build from this checkout when image
-  sources changed; otherwise pull the Hub tag for the PR base branch.
+  Provide mad4hatter:ci for nf-test. Build with the local Docker daemon when
+  image sources changed; otherwise pull the Hub tag for the PR base branch.
 
 inputs:
   image_changed:
@@ -18,25 +18,17 @@ inputs:
 runs:
   using: composite
   steps:
-    - name: Set up Docker Buildx
-      if: inputs.image_changed == 'true'
-      uses: docker/setup-buildx-action@v3
-
     - name: Build CI image from this checkout
       if: inputs.image_changed == 'true'
-      uses: docker/build-push-action@v5
-      with:
-        context: ${{ github.workspace }}
-        push: false
-        load: true
-        # Provenance (and SBOM) attestations are on by default. With load:true
-        # the local Docker engine imports that attestation instead of the image,
-        # so mad4hatter:ci is only the base rocker image and dada2 is missing.
-        provenance: false
-        sbom: false
-        tags: mad4hatter:ci
-        cache-from: type=gha
-        cache-to: type=gha,mode=max
+      shell: bash
+      run: |
+        set -euo pipefail
+        # Build with the runner's Docker daemon. Do not use buildx --load:
+        # with the docker-container driver and a GHA cache export, "importing
+        # to docker" completes in 0.0s and mad4hatter:ci stays the base image
+        # (R present, dada2 absent) even when every Dockerfile layer is CACHED.
+        docker build -t mad4hatter:ci "${{ github.workspace }}"
+        docker image inspect mad4hatter:ci --format 'Built {{.Id}} size={{.Size}}'
 
     - name: Pull Hub image for base branch
       if: inputs.image_changed != 'true'
@@ -54,4 +46,11 @@ runs:
 
     - name: Verify DADA2 is installed in CI container
       shell: bash
-      run: docker run --rm mad4hatter:ci Rscript -e 'library(dada2); packageVersion("dada2")'
+      run: |
+        set -euo pipefail
+        if ! docker run --rm mad4hatter:ci Rscript -e 'library(dada2); packageVersion("dada2")'; then
+          echo "::error::mad4hatter:ci does not contain dada2"
+          docker image inspect mad4hatter:ci --format 'Id={{.Id}} Size={{.Size}}'
+          docker history mad4hatter:ci
+          exit 1
+        fi
