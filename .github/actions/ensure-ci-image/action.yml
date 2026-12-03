@@ -29,6 +29,11 @@ runs:
         context: ${{ github.workspace }}
         push: false
         load: true
+        # Provenance (and SBOM) attestations are on by default. With load:true
+        # the local Docker engine imports that attestation instead of the image,
+        # so mad4hatter:ci is only the base rocker image and dada2 is missing.
+        provenance: false
+        sbom: false
         tags: mad4hatter:ci
         cache-from: type=gha
         cache-to: type=gha,mode=max
