@@ -1,0 +1,16 @@
+name: Deploy Docker image (version tag)
+
+# Always publish eppicenter/mad4hatter:<tag> when a release tag is pushed,
+# even if the Dockerfile did not change (BuildKit cache keeps this fast).
+# Pair with bumping manifest.version in nextflow.config to the same value.
+on:
+  push:
+    tags:
+      - 'v*.*.*'
+
+jobs:
+  publish:
+    uses: ./.github/workflows/docker-publish.yml
+    secrets: inherit
+    with:
+      verify_version_tag: true

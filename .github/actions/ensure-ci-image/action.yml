@@ -1,0 +1,56 @@
+name: Ensure CI container
+description: >
+  Provide mad4hatter:ci for nf-test. Build with the local Docker daemon when
+  image sources changed; otherwise pull the Hub tag for the PR base branch.
+
+inputs:
+  image_changed:
+    description: "'true' when Dockerfile/bin/panel sources changed vs the base branch"
+    required: true
+  base_ref:
+    description: PR base branch name (develop or main); used as Hub tag when pulling
+    required: true
+  hub_image:
+    description: Docker Hub repository
+    required: false
+    default: eppicenter/mad4hatter
+
+runs:
+  using: composite
+  steps:
+    - name: Build CI image from this checkout
+      if: inputs.image_changed == 'true'
+      shell: bash
+      run: |
+        set -euo pipefail
+        # Build with the runner's Docker daemon. Do not use buildx --load:
+        # with the docker-container driver and a GHA cache export, "importing
+        # to docker" completes in 0.0s and mad4hatter:ci stays the base image
+        # (R present, dada2 absent) even when every Dockerfile layer is CACHED.
+        docker build -t mad4hatter:ci "${{ github.workspace }}"
+        docker image inspect mad4hatter:ci --format 'Built {{.Id}} size={{.Size}}'
+
+    - name: Pull Hub image for base branch
+      if: inputs.image_changed != 'true'
+      shell: bash
+      run: |
+        set -euo pipefail
+        HUB="${{ inputs.hub_image }}:${{ inputs.base_ref }}"
+        echo "Image sources unchanged; pulling ${HUB}"
+        if docker pull "${HUB}"; then
+          docker tag "${HUB}" mad4hatter:ci
+        else
+          echo "::warning::Could not pull ${HUB}; building from checkout instead"
+          docker build -t mad4hatter:ci "${{ github.workspace }}"
+        fi
+
+    - name: Verify DADA2 is installed in CI container
+      shell: bash
+      run: |
+        set -euo pipefail
+        if ! docker run --rm mad4hatter:ci Rscript -e 'library(dada2); packageVersion("dada2")'; then
+          echo "::error::mad4hatter:ci does not contain dada2"
+          docker image inspect mad4hatter:ci --format 'Id={{.Id}} Size={{.Size}}'
+          docker history mad4hatter:ci
+          exit 1
+        fi

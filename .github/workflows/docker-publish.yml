@@ -1,0 +1,68 @@
+name: Publish Docker image
+
+# Reusable publisher for the single pipeline image.
+# Called from branch (image-changed) and release (version tag) workflows.
+on:
+  workflow_call:
+    inputs:
+      verify_version_tag:
+        description: 'If true, pull the pushed version tag and verify dada2'
+        type: boolean
+        required: false
+        default: false
+  workflow_dispatch:
+    inputs:
+      reason:
+        description: 'Why is this image being (re)published?'
+        required: false
+        default: 'manual republish'
+      verify_version_tag:
+        description: 'Verify dada2 on a version tag after push (only useful for tag-like publishes)'
+        type: boolean
+        required: false
+        default: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Log in to DockerHub
+        uses: docker/login-action@v3
+        with:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+
+      - name: Extract Docker image metadata
+        id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: ${{ secrets.DOCKERHUB_USERNAME }}/mad4hatter
+          tags: |
+            type=ref,event=branch
+            type=sha
+            type=ref,event=tag
+            type=raw,value=latest,enable=${{ github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v') }}
+
+      - name: Build and push Docker image
+        uses: docker/build-push-action@v5
+        with:
+          context: .
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      - name: Verify published version image loads DADA2
+        if: inputs.verify_version_tag && startsWith(github.ref, 'refs/tags/v')
+        run: |
+          set -euo pipefail
+          IMAGE="${{ secrets.DOCKERHUB_USERNAME }}/mad4hatter:${GITHUB_REF_NAME}"
+          docker pull "${IMAGE}"
+          docker run --rm "${IMAGE}" Rscript -e 'library(dada2); packageVersion("dada2")'

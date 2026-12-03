@@ -17,9 +17,10 @@ RUN Rscript -e 'remotes::install_cran(c("ggbeeswarm", "gridExtra", "rmarkdown", 
 
 # Bioconductor packages
 RUN Rscript -e 'if (!require("BiocManager", quietly = TRUE)) { install.packages("BiocManager"); }; BiocManager::install(version = "3.17", ask = FALSE);'
-RUN Rscript -e 'BiocManager::install("dada2", version = "3.17", ask = FALSE)'
+RUN Rscript -e 'BiocManager::install("dada2", version = "3.17", ask = FALSE, update = FALSE); if (!requireNamespace("dada2", quietly = TRUE)) quit(status = 1)'
 RUN Rscript -e 'BiocManager::install("muscle", version = "3.17", ask = FALSE)'
 RUN Rscript -e 'BiocManager::install("BSgenome", version = "3.17", ask = FALSE)'
+RUN Rscript -e 'pkgs <- c("dada2", "muscle", "BSgenome"); missing <- pkgs[!vapply(pkgs, requireNamespace, logical(1), quietly = TRUE)]; if (length(missing)) { message("Missing R packages: ", paste(missing, collapse = ", ")); quit(status = 1) }'
 
 # Add scripts
 COPY bin/ /opt/mad4hatter/bin/
