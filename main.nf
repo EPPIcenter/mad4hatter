@@ -127,7 +127,7 @@ workflow {
     POSTPROC_ONLY(amplicon_info, params.denoised_asvs)
 
     if (params.output_pmo) {
-      BUILD_PMO(POSTPROC_ONLY.out.alleledata, amplicon_info, panel_name, specimen_key, POSTPROC_ONLY.out.reference_ch)
+      BUILD_PMO(POSTPROC_ONLY.out.alleledata, amplicon_info, panel_name, specimen_key, POSTPROC_ONLY.out.reference_ch, [], [])
     }
 
   } else if (workflow_name=='complete'){
@@ -158,10 +158,6 @@ workflow {
       DENOISE_AMPLICONS_2.out.aligned_asv_table
     )
 
-    if (params.output_pmo) {
-      BUILD_PMO(BUILD_ALLELETABLE.out.alleledata, amplicon_info, panel_name, specimen_key, DENOISE_AMPLICONS_2.out.reference_ch)
-    }
-
     // Create the quality report now
     QUALITY_CONTROL(
       DEMULTIPLEX_AMPLICONS.out.sample_summary_ch,
@@ -176,6 +172,18 @@ workflow {
       DENOISE_AMPLICONS_2.out.aligned_asv_table,
       DENOISE_AMPLICONS_2.out.reference_ch
     )
+
+    if (params.output_pmo) {
+      BUILD_PMO(
+        BUILD_ALLELETABLE.out.alleledata,
+        amplicon_info,
+        panel_name,
+        specimen_key,
+        DENOISE_AMPLICONS_2.out.reference_ch,
+        RESISTANCE_MARKER_MODULE.out.resmarker_info,
+        RESISTANCE_MARKER_MODULE.out.marker_haplotypes
+      )
+    }
   } else {
     log.error "`--workflow_name` invalid."
     exit 1

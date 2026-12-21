@@ -17,6 +17,8 @@ nextflow_process {
                 input[2] = "D1_R1_R2"
                 input[3] = []
                 input[4] = file("${projectDir}/tests/example_data/multi_pool_targeted_reference.fasta")
+                input[5] = []
+                input[6] = []
                 """
             }
         }
@@ -56,6 +58,8 @@ nextflow_process {
                 input[2] = "D1_R1_R2"
                 input[3] = file("${projectDir}/tests/example_data/pmo_specimen_key.tsv")
                 input[4] = file("${projectDir}/tests/example_data/multi_pool_targeted_reference.fasta")
+                input[5] = []
+                input[6] = []
                 """
             }
         }
@@ -80,6 +84,8 @@ nextflow_process {
                 input[2] = "bespoke_pool"
                 input[3] = []
                 input[4] = file("${projectDir}/tests/example_data/multi_pool_targeted_reference.fasta")
+                input[5] = []
+                input[6] = []
                 """
             }
         }
@@ -103,6 +109,8 @@ nextflow_process {
                 input[2] = "poolA_poolB"
                 input[3] = []
                 input[4] = file("${projectDir}/tests/example_data/multi_pool_targeted_reference.fasta")
+                input[5] = []
+                input[6] = []
                 """
             }
         }
@@ -112,6 +120,48 @@ nextflow_process {
 
             def pmo = new JsonSlurper().parse(new GZIPInputStream(path(process.out.pmo.get(0)).newInputStream()))
             assert pmo.panel_info[0].reactions*.reaction_name as Set == ["poolA", "poolB"] as Set
+        }
+
+    }
+
+    test("Should record resistance markers and haplotype calls") {
+
+        when {
+            process {
+                """
+                input[0] = file("${projectDir}/tests/example_data/allele_data.txt")
+                input[1] = file("${projectDir}/tests/example_data/multi_pool_amplicon_info.tsv")
+                input[2] = "D1_R1_R2"
+                input[3] = []
+                input[4] = file("${projectDir}/tests/example_data/multi_pool_targeted_reference.fasta")
+                input[5] = file("${projectDir}/tests/example_data/pmo_resmarker_info.tsv")
+                input[6] = file("${projectDir}/tests/example_data/pmo_resmarker_haplotype_table.txt")
+                """
+            }
+        }
+
+        then {
+            assert process.success
+
+            def pmo = new JsonSlurper().parse(new GZIPInputStream(path(process.out.pmo.get(0)).newInputStream()))
+            def target = pmo.target_info.find { it.target_name == "Pf3D7_04_v3-0748128-0748326" }
+            def marker = target.markers_of_interest.find { it.marker_location.start == 748237 }
+            assert marker.marker_location.chrom == "Pf3D7_04_v3"
+            assert marker.marker_location.end == 748240
+            assert marker.marker_location.strand == "+"
+            assert marker.marker_location.ref_seq == "AAT"
+
+            def target_id = pmo.target_info.findIndexOf { it.target_name == "Pf3D7_04_v3-0748128-0748326" }
+            def haplotype = pmo.representative_microhaplotypes.targets.find { it.target_id == target_id }.microhaplotypes[0]
+            def protein = haplotype.associated_protein_variants.find { it.gene_name == "dhfr" && it.protein_location.start == 50 }
+            assert protein.protein_location.ref_seq == "N"
+            assert protein.protein_location.alt_seq == "I"
+            assert protein.codon_genomic_location.ref_seq == "AAT"
+            assert protein.codon_genomic_location.alt_seq == "ATT"
+
+            def snp = haplotype.associated_seq_variants.find { it.start == 748238 }
+            assert snp.ref_seq == "A"
+            assert snp.alt_seq == "T"
         }
 
     }
@@ -126,6 +176,8 @@ nextflow_process {
                 input[2] = "D1_R1_R2"
                 input[3] = file("${projectDir}/tests/example_data/pmo_specimen_key_standardised.tsv")
                 input[4] = file("${projectDir}/tests/example_data/multi_pool_targeted_reference.fasta")
+                input[5] = []
+                input[6] = []
                 """
             }
         }

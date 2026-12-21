@@ -414,7 +414,7 @@ class ResmarkerTableGenerator:
             'target_name', 'PseudoCIGAR', 'strand', 'gene_id', 'gene', 'hapseq', 'refseq']].drop_duplicates()
         all_mutations = ResmarkerTableGenerator.generate_all_mutations_table(
             unique_pseudo_cigars, allele_data, ref_sequences)
-        return resmarker_data, mhap_table, resmarker_data_collapsed_tiled, all_mutations
+        return resmarker_per_unique_asv, resmarker_data, mhap_table, resmarker_data_collapsed_tiled, all_mutations
 
 
 def main(args):
@@ -427,6 +427,7 @@ def main(args):
     ref_sequences = SeqIO.to_dict(SeqIO.parse(args.refseq_path, 'fasta'))
     res_markers_info = pd.read_csv(args.res_markers_info_path, dtype={
                                    'gene_id': str}, sep='\t')
+    marker_locations = res_markers_info[['target_name', 'gene_id', 'aa_position', 'chrom', 'start', 'stop', 'strand']].drop_duplicates()
 
     # Add on reference codon and amino acid and position relative to strand
     marker_info_extractor = ProcessMarkerInfo(res_markers_info, ref_sequences)
@@ -474,6 +475,10 @@ def main(args):
         # all_mutations_table.txt columns
         empty_mutations_columns = ['sample_name', 'gene_id', 'gene', 'target_name', 'target_position', 'alt', 'ref', 'reads']
         pd.DataFrame(columns=empty_mutations_columns).to_csv('all_mutations_table.txt', sep='\t', index=False)
+
+        empty_haplotype_columns = ['target_name', 'asv', 'gene_id', 'gene', 'aa_position', 'chrom', 'start', 'stop',
+                                   'strand', 'ref_codon', 'codon', 'ref_aa', 'aa', 'codon_masked', 'follows_indel']
+        pd.DataFrame(columns=empty_haplotype_columns).to_csv('resmarker_haplotype_table.txt', sep='\t', index=False)
         
         logging.info("Empty output files created successfully.")
         return
@@ -484,8 +489,16 @@ def main(args):
     unique_asvs_per_resmarker_df = allele_data_per_resmarker[required_columns].drop_duplicates()
 
     # Generate tables
-    resmarker_data, mhap_table, resmarker_data_collapsed_tiled, all_mutations = ResmarkerTableGenerator.generate_resmarker_tables(
+    resmarker_per_unique_asv, resmarker_data, mhap_table, resmarker_data_collapsed_tiled, all_mutations = ResmarkerTableGenerator.generate_resmarker_tables(
         unique_asvs_per_resmarker_df, allele_data_per_resmarker, allele_data, ref_sequences, masked_coords_dict)
+
+    haplotype_table = resmarker_per_unique_asv.merge(
+        marker_locations, on=['target_name', 'gene_id', 'aa_position', 'strand'], how='left')
+    haplotype_table = haplotype_table.rename(columns={'ASV': 'asv'})
+    haplotype_columns = ['target_name', 'asv', 'gene_id', 'gene', 'aa_position', 'chrom', 'start', 'stop',
+                         'strand', 'ref_codon', 'codon', 'ref_aa', 'aa', 'codon_masked', 'follows_indel']
+    haplotype_table = haplotype_table[haplotype_columns].drop_duplicates()
+    haplotype_table.sort_values(by=['target_name', 'asv', 'gene_id', 'aa_position'], inplace=True)
 
     logging.info(f"Writing output data to files.")
     resmarker_data_collapsed_tiled.to_csv('resmarker_table.txt',
@@ -495,6 +508,7 @@ def main(args):
     mhap_table.to_csv('resmarker_microhaplotype_table.txt',
                       sep='\t', index=False)
     all_mutations.to_csv('all_mutations_table.txt', sep='\t', index=False)
+    haplotype_table.to_csv('resmarker_haplotype_table.txt', sep='\t', index=False)
     logging.info(f"Finished writing outputs.")
 
 

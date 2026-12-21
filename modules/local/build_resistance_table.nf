@@ -25,6 +25,7 @@ process BUILD_RESISTANCE_TABLE {
   path ('resmarker_table_by_locus.txt'), emit: resmarkers_by_locus
   path ('resmarker_microhaplotype_table.txt'), emit: microhaps
   path ('all_mutations_table.txt'), emit: new_mutations
+  path ('resmarker_haplotype_table.txt'), emit: marker_haplotypes
 
   script:
   """

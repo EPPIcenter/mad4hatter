@@ -14,6 +14,7 @@ from pmotools.pmo_builder.mhap_table_to_pmo import (
     mhap_table_to_pmo,
 )
 from pmotools.pmo_builder.panel_information_to_pmo import panel_info_table_to_pmo
+from pmotools.pmo_builder.pmo_updater import PMOUpdater
 from pmotools.pmo_engine.pmo_checker import PMOChecker
 from pmotools.pmo_engine.pmo_writer import PMOWriter
 
@@ -35,6 +36,10 @@ def parse_args():
                         help="Target reference FASTA used for alignment. Sequence IDs must match target names")
     parser.add_argument("--specimen_key", default=None,
                         help="Optional TSV with library_sample_name and specimen_name columns")
+    parser.add_argument("--resmarker_info", default=None,
+                        help="Resistance marker table of markers covered by each target")
+    parser.add_argument("--marker_haplotypes", default=None,
+                        help="Per-haplotype resistance marker calls from the resistance marker module")
     parser.add_argument("--bioinformatics_run_name", default=None,
                         help="Name of the bioinformatics run recorded in the PMO")
     parser.add_argument("--output", default="pmo.json.gz",
@@ -169,6 +174,168 @@ def reference_coordinates(target_name, insert_start, insert_end, sequence):
     )
 
 
+COMPLEMENT = str.maketrans("ACGTNacgtn", "TGCANtgcan")
+SEQUENCE_PATTERN = re.compile(r"^[A-Za-z-]+$")
+
+
+def reverse_complement(sequence):
+    return sequence.translate(COMPLEMENT)[::-1]
+
+
+def reference_codon(sequence, codon_start_in_target, strand):
+    """
+    Return the reference codon using the same target indexing as the resistance marker module.
+    Marker start and stop are 0-based half-open genomic coordinates.
+    """
+    if strand == "-":
+        sequence = reverse_complement(sequence)
+        relative_start = len(sequence) - int(codon_start_in_target) - 2
+    else:
+        relative_start = int(codon_start_in_target) - 1
+    return sequence[relative_start:relative_start + 3]
+
+
+def codon_base_changes(marker_start, marker_stop, strand, ref_codon, alt_codon):
+    """
+    Return forward-strand SNPs within a marker codon.
+    Coordinates are 0-based half-open. Coding codons are reverse-complemented back
+    to the forward strand before the bases are compared.
+    """
+    if len(ref_codon) != 3 or len(alt_codon) != 3 or "X" in ref_codon or "X" in alt_codon or "-" in ref_codon or "-" in alt_codon:
+        return None
+
+    ref_forward = reverse_complement(ref_codon) if strand == "-" else ref_codon
+    alt_forward = reverse_complement(alt_codon) if strand == "-" else alt_codon
+    changes = []
+    for offset, (ref_base, alt_base) in enumerate(zip(ref_forward, alt_forward)):
+        if ref_base != alt_base:
+            changes.append({
+                "start": int(marker_start) + offset,
+                "end": int(marker_start) + offset + 1,
+                "ref_seq": ref_base,
+                "alt_seq": alt_base,
+            })
+    return changes
+
+
+def add_resistance_markers(pmo, resmarker_info_path, marker_haplotypes_path, reference_sequences):
+    """
+    Record covered resistance markers on each target, and record the amino-acid
+    and SNP calls from the resistance marker module on each haplotype.
+    """
+    if bool(resmarker_info_path) != bool(marker_haplotypes_path):
+        fail("Resistance marker locations and haplotype calls must be supplied together")
+    if not resmarker_info_path:
+        return pmo
+
+    markers = pd.read_csv(resmarker_info_path, sep="\t", dtype={"gene_id": str, "target_name": str})
+    required_marker_cols = ["target_name", "gene_id", "gene", "aa_position", "chrom", "start", "stop", "strand", "codon_start_in_target"]
+    missing_marker_cols = [col for col in required_marker_cols if col not in markers.columns]
+    if missing_marker_cols:
+        fail(f"Resistance marker info '{resmarker_info_path}' is missing columns: {missing_marker_cols}")
+
+    calls = pd.read_csv(marker_haplotypes_path, sep="\t", dtype={"gene_id": str, "target_name": str, "asv": str})
+    required_call_cols = ["target_name", "asv", "gene_id", "gene", "aa_position", "chrom", "start", "stop",
+                          "strand", "ref_codon", "codon", "ref_aa", "aa"]
+    missing_call_cols = [col for col in required_call_cols if col not in calls.columns]
+    if missing_call_cols:
+        fail(f"Resistance marker haplotype table '{marker_haplotypes_path}' is missing columns: {missing_call_cols}")
+
+    marker_rows = []
+    for row in markers.itertuples(index=False):
+        if row.target_name not in reference_sequences:
+            fail(f"Resistance marker target '{row.target_name}' is missing from the reference FASTA")
+        ref_codon = reference_codon(reference_sequences[row.target_name], row.codon_start_in_target, row.strand)
+        marker_rows.append({
+            "target_name": row.target_name,
+            "chrom": row.chrom,
+            "start": int(row.start),
+            "end": int(row.stop),
+            "strand": row.strand,
+            "ref_seq": ref_codon,
+        })
+    if marker_rows:
+        PMOUpdater.update_target_info_with_markers_of_interest(
+            pmo,
+            pd.DataFrame(marker_rows),
+            strand_col="strand",
+            ref_seq_col="ref_seq",
+        )
+
+    protein_rows = []
+    seq_rows = []
+    for row in calls.itertuples(index=False):
+        aa_changed = str(row.aa) != str(row.ref_aa) or str(row.aa) == "X"
+        if aa_changed and SEQUENCE_PATTERN.match(str(row.ref_aa)) and SEQUENCE_PATTERN.match(str(row.aa)):
+            protein_rows.append({
+                "target_name": row.target_name,
+                "seq": row.asv,
+                "transcript": row.gene_id,
+                "protein_start": int(row.aa_position) - 1,
+                "protein_end": int(row.aa_position),
+                "protein_ref_seq": row.ref_aa,
+                "protein_alt_seq": row.aa,
+                "gene_name": row.gene,
+                "codon_chrom": row.chrom,
+                "codon_start": int(row.start),
+                "codon_end": int(row.stop),
+                "codon_strand": row.strand,
+                "codon_ref_seq": row.ref_codon,
+                "codon_alt_seq": row.codon,
+            })
+
+        if str(row.codon) == str(row.ref_codon):
+            continue
+        base_changes = codon_base_changes(row.start, row.stop, row.strand, str(row.ref_codon), str(row.codon))
+        if base_changes is None:
+            seq_rows.append({
+                "target_name": row.target_name,
+                "seq": row.asv,
+                "chrom": row.chrom,
+                "start": int(row.start),
+                "end": int(row.stop),
+                "strand": row.strand,
+                "ref_seq": row.ref_codon,
+                "alt_seq": row.codon,
+            })
+        else:
+            for change in base_changes:
+                seq_rows.append({
+                    "target_name": row.target_name,
+                    "seq": row.asv,
+                    "chrom": row.chrom,
+                    "start": change["start"],
+                    "end": change["end"],
+                    "strand": "+",
+                    "ref_seq": change["ref_seq"],
+                    "alt_seq": change["alt_seq"],
+                })
+
+    if protein_rows:
+        PMOUpdater.update_representative_microhaplotypes_with_protein_variants(
+            pmo,
+            pd.DataFrame(protein_rows),
+            protein_ref_seq_col="protein_ref_seq",
+            protein_alt_seq_col="protein_alt_seq",
+            gene_name_col="gene_name",
+            codon_chrom_col="codon_chrom",
+            codon_start_col="codon_start",
+            codon_end_col="codon_end",
+            codon_strand_col="codon_strand",
+            codon_ref_seq_col="codon_ref_seq",
+            codon_alt_seq_col="codon_alt_seq",
+        )
+    if seq_rows:
+        PMOUpdater.update_representative_microhaplotypes_with_seq_variants(
+            pmo,
+            pd.DataFrame(seq_rows),
+            strand_col="strand",
+            ref_seq_col="ref_seq",
+            alt_seq_col="alt_seq",
+        )
+    return pmo
+
+
 def reaction_names(pool_cell):
     reactions = []
     for pool in str(pool_cell).split(","):
@@ -283,6 +450,13 @@ def main():
         panel_target_info=panel_target_info,
         specimen_info=library_specimen_info["specimen_info"],
         library_sample_info=library_specimen_info["library_sample_info"],
+    )
+
+    add_resistance_markers(
+        pmo,
+        args.resmarker_info,
+        args.marker_haplotypes,
+        reference_sequences,
     )
 
     PMOChecker().validate_pmo_json(pmo)

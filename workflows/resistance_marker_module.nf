@@ -40,4 +40,6 @@ workflow RESISTANCE_MARKER_MODULE {
     resmarkers_by_locus = BUILD_RESISTANCE_TABLE.out.resmarkers_by_locus
     microhaps = BUILD_RESISTANCE_TABLE.out.microhaps
     new_mutations = BUILD_RESISTANCE_TABLE.out.new_mutations
+    resmarker_info = resmarkers_amplicon
+    marker_haplotypes = BUILD_RESISTANCE_TABLE.out.marker_haplotypes
 }

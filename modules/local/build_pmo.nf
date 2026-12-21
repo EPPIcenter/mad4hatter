@@ -16,12 +16,16 @@ process BUILD_PMO {
   val panel_name
   path specimen_key
   path reference
+  path resmarker_info
+  path marker_haplotypes
 
   output:
   path("pmo.json.gz"), emit: pmo
 
   script:
   def specimen_key_arg = specimen_key ? "--specimen_key ${specimen_key}" : ''
+  def resmarker_arg = resmarker_info ? "--resmarker_info ${resmarker_info}" : ''
+  def marker_haplotype_arg = marker_haplotypes ? "--marker_haplotypes ${marker_haplotypes}" : ''
   """
   \${PMO_PYTHON:-python3} ${projectDir}/bin/build_pmo.py \
     --allele_data ${allele_data} \
@@ -30,6 +34,8 @@ process BUILD_PMO {
     --panel_name ${panel_name} \
     --bioinformatics_run_name ${workflow.runName} \
     --output pmo.json.gz \
-    ${specimen_key_arg}
+    ${specimen_key_arg} \
+    ${resmarker_arg} \
+    ${marker_haplotype_arg}
   """
 }
