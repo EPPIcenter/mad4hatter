@@ -13,9 +13,33 @@ jobs:
     steps:
       - name: Checkout code
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v3
+        with:
+          driver: docker
+
+      - name: Check whether the Docker image needs rebuilding
+        id: image
+        run: |
+          git fetch origin "${{ github.base_ref }}"
+          if git diff --name-only "origin/${{ github.base_ref }}...HEAD" | grep -Eq '^(Dockerfile|Apptainer|bin/|envs/)'; then
+            echo "rebuild=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "rebuild=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Build Docker image for tests
+        if: steps.image.outputs.rebuild == 'true'
+        uses: docker/build-push-action@v5
+        with:
+          context: .
+          load: true
+          tags: eppicenter/mad4hatter:develop
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
       
       - name: Set up Nextflow
         uses: nf-core/setup-nextflow@v2

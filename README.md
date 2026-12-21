@@ -13,6 +13,7 @@ A quick start guide for running the complete pipeline is below and comprehensive
         - [DADA parameters](#dada-parameters)
         - [Post processing parameters](#post-processing-parameters)
         - [Resmarker Module Parameters](#resmarker-module-parameters)
+        - [QC Report Parameters](#qc-report-parameters)
 - [Runtime Profiles](#runtime-profiles)
     - [Apptainer](#apptainer)
     - [Docker](#docker)
@@ -115,6 +116,37 @@ By default the pipeline will check if any of the markers in the principal list (
 |---|---|
 |resmarker_info|Path to table containing resmarker information|
 
+##### QC Report Parameters
+
+The complete and postprocessing workflows can render an HTML QC report with [ampseqQC](https://github.com/EPPIcenter/ampseq-qc). This is separate from `--workflow_name qc`. The report is on by default. A sample manifest is optional: if `--manifest` is omitted, the pipeline continues and the report is skipped.
+
+Required manifest columns are `sample_name`, `SampleType` (`sample`, `positive`, or `negative`), `Batch`, `Column`, `Row`, and `Parasitemia`. Extra columns are allowed and are kept with the copied manifest in `results/qc`.
+
+The HTML report and QC summary tables are written to `results/qc`. Filtered allele and resistance-marker tables are written to `results/filtered`. Unmapped pools are each treated as their own reaction.
+
+|Parameter|Description|
+|---|---|
+|qc_report|Render the QC report [Default: true]. Set `--qc_report false` to disable it.|
+|manifest|Sample manifest (CSV, TSV, TXT, XLSX, or XLS). Required columns are listed above. Extra columns are kept.|
+|qc_read_threshold|Reads needed to count a target as successfully amplified [Default: 100]|
+|qc_read_filter|Minimum reads per allele for filtered tables [Default: 0]|
+|qc_af_filter|Minimum within-sample allele frequency for filtered tables [Default: 0.01]|
+|qc_negative_control_read_threshold|Reads above which a negative control target is reported [Default: 50]|
+|qc_reprep_threshold|Proportion of targets amplified below which a sample needs re-prep [Default: 0.5]|
+|qc_repool_threshold|Proportion of targets amplified below which a sample needs re-pool [Default: 0.75]|
+|qc_allele_col|Allele ID column used by the QC report [Default: `pseudocigar_masked`]|
+|qc_long_target_threshold|Targets longer than this (bp, including primers) are excluded from QC calculations [Default: 275]|
+|qc_filter_wsaf_final_allele_table|Apply `qc_af_filter` to filtered allele tables [Default: true]|
+|qc_standardise_sample_name|Trim Illumina suffixes from sample names so they match the manifest [Default: true]|
+
+```bash
+nextflow run main.nf --readDIR /path/to/data --pools D1,R1,R2 --manifest /path/to/manifest.csv
+```
+
+```bash
+nextflow run main.nf --readDIR /path/to/data --pools D1,R1,R2 --qc_report false
+```
+
 ## Runtime Profiles
 
 Runtime profiles will provide all dependencies and setup needed for different computing environments. As an example, if you are using a cluster, grid or HPC environment, `apptainer` would be an appropriate profile as it supplies an image with all dependencies ready. If you are using a local computer, `docker` would be more appropriate. You can also choose to install the dependencies independently and run the pipeline that way if you choose to, but it is not recommended. 
@@ -167,7 +199,7 @@ docker build -t eppicenter/mad4hatter:latest .
 
 ### Conda
 
-To use conda, you must first install either [conda](https://docs.conda.io/en/latest/) or [miniconda](https://docs.conda.io/en/latest/miniconda.html). Once installed, include the `conda` profile on the command line.
+To use conda, you must first install either [conda](https://docs.conda.io/en/latest/) or [miniconda](https://docs.conda.io/en/latest/miniconda.html). Once installed, include the `conda` profile on the command line. The QC report also needs the [ampseqQC](https://github.com/EPPIcenter/ampseq-qc) R package and the [Quarto CLI](https://quarto.org/docs/get-started/). Quarto is installed with the `qc-report` conda environment; install ampseqQC with `remotes::install_github("EPPIcenter/ampseq-qc")`.
 
 ```bash
 nextflow run main.nf --readDIR /path/to/data -profile conda --pools D1,R1,R2

@@ -1,0 +1,45 @@
+nextflow_process {
+
+    name "Test Process RENDER_QC_REPORT"
+    script "modules/local/render_qc_report.nf"
+    process "RENDER_QC_REPORT"
+
+    test("Should render the QC report and split filtered tables") {
+
+        when {
+            params {
+                outDIR = "results_test_qc_report"
+                manifest = "${projectDir}/tests/example_data/qc_manifest.csv"
+                sample_coverage = "${projectDir}/tests/example_data/sample_coverage_postprocessed.txt"
+                amplicon_coverage = "${projectDir}/tests/example_data/amplicon_coverage_postprocessed.txt"
+                alleledata = "${projectDir}/tests/example_data/allele_data.txt"
+                alleledata_collapsed = "${projectDir}/tests/example_data/subset_allele_data_collapsed.txt"
+                amplicon_info = "${projectDir}/tests/example_data/multi_pool_amplicon_info.tsv"
+                resmarker_table = "${projectDir}/tests/example_data/resmarker_table.txt"
+                resmarker_microhaplotype_table = "${projectDir}/tests/example_data/resmarker_microhaplotype_table.txt"
+            }
+            process {
+                """
+                input[0] = file(params.manifest)
+                input[1] = file(params.sample_coverage)
+                input[2] = file(params.amplicon_coverage)
+                input[3] = file(params.alleledata)
+                input[4] = file(params.alleledata_collapsed)
+                input[5] = file(params.amplicon_info)
+                input[6] = file(params.resmarker_table)
+                input[7] = file(params.resmarker_microhaplotype_table)
+                """
+            }
+        }
+
+        then {
+            assert process.success
+            assert process.out.report
+            assert path(process.out.report.get(0)).name == "QC_report.html"
+            assert process.out.qc_outputs
+            assert process.out.filtered_outputs
+        }
+
+    }
+
+}

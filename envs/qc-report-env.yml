@@ -1,0 +1,19 @@
+name: qc-report
+channels:
+- conda-forge
+dependencies:
+- r-base>=4.1
+- r-argparse=2.2.2
+- r-dplyr>=1.1.0
+- r-ggplot2
+- r-ggbeeswarm
+- r-kableextra
+- r-knitr
+- r-plotly
+- r-purrr
+- r-readxl
+- r-rlang
+- r-tibble
+- r-tidyr
+- r-remotes
+- quarto

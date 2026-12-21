@@ -1,0 +1,34 @@
+nextflow_process {
+
+    name "Test Process BUILD_POSTPROC_COVERAGE"
+    script "modules/local/build_postproc_coverage.nf"
+    process "BUILD_POSTPROC_COVERAGE"
+
+    test("Should build coverage tables from clusters and allele data") {
+
+        when {
+            params {
+                alleledata = "${projectDir}/tests/example_data/allele_data.txt"
+                clusters = "${projectDir}/tests/example_data/dada2.clusters.txt"
+                amplicon_info = "${projectDir}/tests/example_data/multi_pool_amplicon_info.tsv"
+            }
+            process {
+                """
+                input[0] = file(params.alleledata)
+                input[1] = file(params.clusters)
+                input[2] = file(params.amplicon_info)
+                """
+            }
+        }
+
+        then {
+            assert process.success
+            assert process.out.sample_coverage
+            assert process.out.amplicon_coverage
+            assert path(process.out.sample_coverage.get(0)).readLines().contains("sample_name\tstage\treads")
+            assert path(process.out.amplicon_coverage.get(0)).readLines()[0].contains("OutputPostprocessing")
+        }
+
+    }
+
+}
