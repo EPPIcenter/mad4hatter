@@ -10,7 +10,7 @@ pip install cutadapt==4.4 pandas==2.0.3 bio==1.5.9
 pip install uv==0.8.22
 export UV_PYTHON_INSTALL_DIR=/opt/uv-python
 uv venv --python 3.12 /opt/pmotools
-uv pip install --no-cache --python /opt/pmotools/bin/python pmotools==1.1.0
+uv pip install --no-cache --python /opt/pmotools/bin/python pmotools==1.2.2
 
 mkdir -p /usr/local/lib/R/etc/ /usr/lib/R/etc/
 echo "options(repos = c(CRAN = 'https://cran.rstudio.com/'), download.file.method = 'libcurl', Ncpus = 4)" | tee /usr/local/lib/R/etc/Rprofile.site | tee /usr/lib/R/etc/Rprofile.site

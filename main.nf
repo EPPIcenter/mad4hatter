@@ -127,7 +127,7 @@ workflow {
     POSTPROC_ONLY(amplicon_info, params.denoised_asvs)
 
     if (params.output_pmo) {
-      BUILD_PMO(POSTPROC_ONLY.out.alleledata, amplicon_info, panel_name, specimen_key)
+      BUILD_PMO(POSTPROC_ONLY.out.alleledata, amplicon_info, panel_name, specimen_key, POSTPROC_ONLY.out.reference_ch)
     }
 
   } else if (workflow_name=='complete'){
@@ -159,7 +159,7 @@ workflow {
     )
 
     if (params.output_pmo) {
-      BUILD_PMO(BUILD_ALLELETABLE.out.alleledata, amplicon_info, panel_name, specimen_key)
+      BUILD_PMO(BUILD_ALLELETABLE.out.alleledata, amplicon_info, panel_name, specimen_key, DENOISE_AMPLICONS_2.out.reference_ch)
     }
 
     // Create the quality report now

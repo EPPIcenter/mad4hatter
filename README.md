@@ -119,7 +119,7 @@ By default the pipeline will check if any of the markers in the principal list (
 
 ##### PMO Parameters
 
-By default the complete and postprocessing workflows combine the allele table and panel information into a [Portable Microhaplotype Object (PMO)](https://plasmogenepi.github.io/PMO_Docs/), validate it against the PMO schema with [pmotools-python](https://github.com/PlasmoGenEpi/pmotools-python) and write it to `pmo.json.gz` in the output directory. Each pool is recorded as a reaction of a single panel.
+By default the complete and postprocessing workflows combine the allele table and panel information into a [Portable Microhaplotype Object (PMO)](https://plasmogenepi.github.io/PMO_Docs/), validate it against the PMO schema with [pmotools-python](https://github.com/PlasmoGenEpi/pmotools-python) and write it to `pmo.json.gz` in the output directory. Each target stores the alignment reference sequence, and the same sequence is recorded on the masked pseudocigar location. Those locations use 0-based half-open coordinates for the reference sequence that was aligned. Pools named like `D1.1` or `R1.2` share a reaction when they have the same first number, so `D1.1` and `R1.2` are both reaction `1`. Any other pool name is recorded as its own reaction.
 
 By default the specimen name for each library sample is the sample name from the fastq files. To set specimen names, supply a tab-separated table with a `library_sample_name` and a `specimen_name` column:
 

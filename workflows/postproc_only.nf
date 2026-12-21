@@ -45,4 +45,5 @@ workflow POSTPROC_ONLY {
     emit: 
     alleledata = BUILD_ALLELETABLE.out.alleledata
     alleledata_collapsed = BUILD_ALLELETABLE.out.alleledata_collapsed
+    reference_ch = DENOISE_AMPLICONS_2.out.reference_ch
 }

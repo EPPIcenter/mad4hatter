@@ -15,6 +15,7 @@ process BUILD_PMO {
   path amplicon_info
   val panel_name
   path specimen_key
+  path reference
 
   output:
   path("pmo.json.gz"), emit: pmo
@@ -25,6 +26,7 @@ process BUILD_PMO {
   \${PMO_PYTHON:-python3} ${projectDir}/bin/build_pmo.py \
     --allele_data ${allele_data} \
     --amplicon_info ${amplicon_info} \
+    --reference ${reference} \
     --panel_name ${panel_name} \
     --bioinformatics_run_name ${workflow.runName} \
     --output pmo.json.gz \

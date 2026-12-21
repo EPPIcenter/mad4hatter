@@ -10,7 +10,7 @@ RUN pip install numpy==1.25.2 cutadapt==4.4 pandas==2.0.3 bio==1.5.9
 # The Python install must live outside /root so non-root (e.g. apptainer) users can run it.
 COPY --from=ghcr.io/astral-sh/uv:0.8.22 /uv /usr/local/bin/uv
 ENV UV_PYTHON_INSTALL_DIR=/opt/uv-python
-RUN uv venv --python 3.12 /opt/pmotools && uv pip install --no-cache --python /opt/pmotools/bin/python pmotools==1.1.0
+RUN uv venv --python 3.12 /opt/pmotools && uv pip install --no-cache --python /opt/pmotools/bin/python pmotools==1.2.2
 ENV PMO_PYTHON=/opt/pmotools/bin/python
 
 # R configuration

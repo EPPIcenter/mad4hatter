@@ -16,6 +16,7 @@ nextflow_process {
                 input[1] = file("${projectDir}/tests/example_data/multi_pool_amplicon_info.tsv")
                 input[2] = "D1_R1_R2"
                 input[3] = []
+                input[4] = file("${projectDir}/tests/example_data/multi_pool_targeted_reference.fasta")
                 """
             }
         }
@@ -25,9 +26,22 @@ nextflow_process {
 
             def pmo = new JsonSlurper().parse(new GZIPInputStream(path(process.out.pmo.get(0)).newInputStream()))
             assert pmo.panel_info[0].panel_name == "D1.1_R1.2_R2.1"
-            assert pmo.panel_info[0].reactions*.reaction_name == ["D1.1", "R1.2", "R2.1"]
+            assert pmo.panel_info[0].reactions*.reaction_name as Set == ["1", "2"] as Set
             assert pmo.library_sample_info*.library_sample_name == ["SRR26819135_S1_L001"]
             assert pmo.specimen_info*.specimen_name == ["SRR26819135_S1_L001"]
+
+            def target = pmo.target_info.find { it.target_name == "Pf3D7_01_v3-0145420-0145630" }
+            assert target.insert_location.chrom == "Pf3D7_01_v3"
+            assert target.insert_location.start == 145421
+            assert target.insert_location.end == 145629
+            assert target.insert_location.ref_seq.length() == 208
+            assert target.insert_location.ref_seq.startsWith("GATATGTTTAAATATATGAT")
+
+            def target_id = pmo.target_info.findIndexOf { it.target_name == "Pf3D7_01_v3-0145420-0145630" }
+            def haplotype = pmo.representative_microhaplotypes.targets.find { it.target_id == target_id }.microhaplotypes[0]
+            assert haplotype.pseudocigar.ref_loc.ref_seq == target.insert_location.ref_seq
+            assert haplotype.pseudocigar.ref_loc.start == target.insert_location.start
+            assert haplotype.pseudocigar.ref_loc.end == target.insert_location.end
         }
 
     }
@@ -41,6 +55,7 @@ nextflow_process {
                 input[1] = file("${projectDir}/tests/example_data/multi_pool_amplicon_info.tsv")
                 input[2] = "D1_R1_R2"
                 input[3] = file("${projectDir}/tests/example_data/pmo_specimen_key.tsv")
+                input[4] = file("${projectDir}/tests/example_data/multi_pool_targeted_reference.fasta")
                 """
             }
         }
@@ -64,6 +79,7 @@ nextflow_process {
                 input[1] = file("${projectDir}/tests/example_data/amplicon_info_no_pool.tsv")
                 input[2] = "bespoke_pool"
                 input[3] = []
+                input[4] = file("${projectDir}/tests/example_data/multi_pool_targeted_reference.fasta")
                 """
             }
         }
@@ -77,6 +93,29 @@ nextflow_process {
 
     }
 
+    test("Should keep unversioned pools as separate reactions") {
+
+        when {
+            process {
+                """
+                input[0] = file("${projectDir}/tests/example_data/allele_data.txt")
+                input[1] = file("${projectDir}/tests/example_data/amplicon_info_bespoke_pools.tsv")
+                input[2] = "poolA_poolB"
+                input[3] = []
+                input[4] = file("${projectDir}/tests/example_data/multi_pool_targeted_reference.fasta")
+                """
+            }
+        }
+
+        then {
+            assert process.success
+
+            def pmo = new JsonSlurper().parse(new GZIPInputStream(path(process.out.pmo.get(0)).newInputStream()))
+            assert pmo.panel_info[0].reactions*.reaction_name as Set == ["poolA", "poolB"] as Set
+        }
+
+    }
+
     test("Should fail when samples are missing from the specimen key") {
 
         when {
@@ -86,6 +125,7 @@ nextflow_process {
                 input[1] = file("${projectDir}/tests/example_data/multi_pool_amplicon_info.tsv")
                 input[2] = "D1_R1_R2"
                 input[3] = file("${projectDir}/tests/example_data/pmo_specimen_key_standardised.tsv")
+                input[4] = file("${projectDir}/tests/example_data/multi_pool_targeted_reference.fasta")
                 """
             }
         }
