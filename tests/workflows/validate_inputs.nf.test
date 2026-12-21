@@ -196,4 +196,60 @@ nextflow_workflow {
         }
 
     }
+
+    test("Running complete workflow checks should pass when QC report is enabled without a manifest") {
+
+        when {
+            params {
+                workflow_name='complete'
+                pools='D1.1,R1,R2'
+                readDIR='${projectDir}/tests/example_data/'
+                qc_report=true
+                manifest=null
+            }
+        }
+
+        then {
+            assert workflow.success
+            assert workflow.stdout.contains("QC report is enabled but `--manifest` was not provided.")
+        }
+
+    }
+
+    test("Running complete workflow checks should fail when the manifest is missing required columns") {
+
+        when {
+            params {
+                workflow_name='complete'
+                pools='D1.1,R1,R2'
+                readDIR='${projectDir}/tests/example_data/'
+                qc_report=true
+                manifest='${projectDir}/tests/example_data/qc_manifest_missing_cols.csv'
+            }
+        }
+
+        then {
+            assert workflow.failed
+            assert workflow.stdout.contains("Manifest is missing required column(s):")
+        }
+
+    }
+
+    test("Running complete workflow checks should pass with a valid manifest that has extra columns") {
+
+        when {
+            params {
+                workflow_name='complete'
+                pools='D1.1,R1,R2'
+                readDIR='${projectDir}/tests/example_data/'
+                qc_report=true
+                manifest='${projectDir}/tests/example_data/qc_manifest.csv'
+            }
+        }
+
+        then {
+            assert workflow.success
+        }
+
+    }
 }

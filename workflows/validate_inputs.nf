@@ -25,6 +25,60 @@ workflow VALIDATE_INPUTS {
     if (params.refseq_fasta != null && params.genome != null) {
         log.warn "Both --refseq_fasta and --genome are specified. --refseq_fasta will be used and --genome will be ignored."
     }
+
+    check_qc_report_inputs()
+}
+
+def is_true(value) {
+    if (value == null) {
+        return false
+    }
+    if (value instanceof Boolean) {
+        return value
+    }
+    return value.toString().trim().toLowerCase() in ['true', '1', 'yes']
+}
+
+def check_qc_report_inputs() {
+    if (!is_true(params.qc_report)) {
+        return
+    }
+
+    def workflow_name = params.workflow_name?.toLowerCase()
+    if (!(workflow_name in ['complete', 'postprocessing'])) {
+        return
+    }
+
+    if (params.manifest == null) {
+        log.warn "QC report is enabled but `--manifest` was not provided. The pipeline will continue and the QC report will be skipped."
+        return
+    }
+
+    def manifest_file = file(params.manifest)
+    if (!manifest_file.exists()) {
+        log.error "Manifest file '${params.manifest}' does not exist."
+        exit 1
+    }
+
+    def extension = manifest_file.name.tokenize('.').last().toLowerCase()
+    if (extension in ['xls', 'xlsx']) {
+        return
+    }
+
+    def header = manifest_file.withReader { reader -> reader.readLine() }
+    if (header == null) {
+        log.error "Manifest file '${params.manifest}' is empty."
+        exit 1
+    }
+
+    def separator = header.contains('\t') ? '\t' : (header.contains(';') && !header.contains(',') ? ';' : ',')
+    def columns = header.split(separator).collect { it.trim().replaceAll('^"|"$', '') }
+    def required_columns = ['sample_name', 'SampleType', 'Batch', 'Column', 'Row', 'Parasitemia']
+    def missing_columns = required_columns.findAll { !columns.contains(it) }
+    if (missing_columns) {
+        log.error "Manifest is missing required column(s): ${missing_columns.join(', ')}. Extra columns are allowed and will be kept."
+        exit 1
+    }
 }
 
 // Helper function to check if pools parameter is provided

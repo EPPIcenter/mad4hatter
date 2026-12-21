@@ -21,6 +21,18 @@ RUN Rscript -e 'BiocManager::install("dada2", version = "3.17", ask = FALSE)'
 RUN Rscript -e 'BiocManager::install("muscle", version = "3.17", ask = FALSE)'
 RUN Rscript -e 'BiocManager::install("BSgenome", version = "3.17", ask = FALSE)'
 
+# Quarto is required to render the ampseqQC HTML report
+ARG QUARTO_VERSION=1.6.42
+RUN apt-get update && apt-get install -y --no-install-recommends wget ca-certificates && \
+    wget -q "https://github.com/quarto-dev/quarto-cli/releases/download/v${QUARTO_VERSION}/quarto-${QUARTO_VERSION}-linux-amd64.deb" && \
+    apt-get install -y --no-install-recommends "./quarto-${QUARTO_VERSION}-linux-amd64.deb" && \
+    rm -f "quarto-${QUARTO_VERSION}-linux-amd64.deb" && \
+    rm -rf /var/lib/apt/lists/*
+
+# ampseqQC HTML report package, pinned to a known commit on main
+ARG AMPSEQQC_REF=098ba2fdb2d6a62035416ee6c922a9dad41ec6c0
+RUN Rscript -e "remotes::install_url('https://github.com/EPPIcenter/ampseq-qc/archive/${AMPSEQQC_REF}.tar.gz', upgrade = 'never')"
+
 # Add scripts
 COPY bin/ /opt/mad4hatter/bin/
 RUN chmod +x /opt/mad4hatter/bin/*
